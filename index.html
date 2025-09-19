@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PyLoom - Python Web IDE</title>
+
+<!-- Google Fonts -->
+<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+
+<!-- CodeMirror CSS -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.9/codemirror.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.9/theme/dracula.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.9/theme/eclipse.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.9/theme/monokai.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.9/theme/solarized.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.9/theme/ambiance.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.9/theme/blackboard.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.9/theme/base16-dark.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.9/theme/base16-light.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.9/theme/mdn-like.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.9/theme/material.min.css">
+
+<style>
+  body, html {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    font-family: 'Inter', sans-serif;
+    display: flex;
+    flex-direction: column;
+  }
+
+  header {
+    padding: 15px 20px;
+    text-align: center;
+    font-family: 'Fira Code', monospace;
+    font-size: 1.5rem;
+    letter-spacing: 1px;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+    animation: slideDown 0.5s ease;
+  }
+
+  @keyframes slideDown {
+    from {transform: translateY(-50px); opacity: 0;}
+    to {transform: translateY(0); opacity: 1;}
+  }
+
+  #controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 10px 20px;
+    justify-content: center;
+    align-items: center;
+  }
+
+  #filename, select {
+    padding: 10px 14px;
+    border-radius: 8px;
+    border: none;
+    font-family: 'Fira Code', monospace;
+    font-size: 0.95rem;
+    box-shadow: inset 1px 1px 3px rgba(0,0,0,0.4);
+    outline: none;
+    transition: all 0.2s ease;
+  }
+
+  #filename:focus, select:focus {
+    transform: scale(1.02);
+  }
+
+  button, label.choose-file {
+    padding: 10px 18px;
+    cursor: pointer;
+    border: none;
+    border-radius: 8px;
+    font-family: 'Fira Code', monospace;
+    font-weight: 500;
+    font-size: 0.95rem;
+    transition: all 0.25s ease;
+    display: inline-block;
+  }
+
+  button:hover, label.choose-file:hover, select:hover {
+    transform: translateY(-2px) scale(1.02);
+  }
+
+  input[type="file"] { display: none; }
+
+  #editor-output-container {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    padding: 10px 20px;
+    gap: 10px;
+    overflow: hidden;
+  }
+
+  .CodeMirror {
+    height: 50%;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  #output {
+    flex: 1;
+    border-radius: 8px;
+    padding: 15px;
+    overflow-y: auto;
+    font-family: 'Fira Code', monospace;
+    font-size: 14px;
+    line-height: 1.5;
+    box-shadow: inset 0 0 10px rgba(0,0,0,0.3);
+  }
+
+  #popup {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    padding: 15px 20px;
+    border-radius: 8px;
+    font-family: 'Fira Code', monospace;
+    font-weight: 500;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.5s ease;
+    z-index: 999;
+  }
+
+  footer {
+    padding: 10px 20px;
+    text-align: center;
+    font-family: 'Inter', sans-serif;
+    font-size: 0.9rem;
+    border-top: 1px solid;
+  }
+
+  @media (max-width: 800px) {
+    #editor-output-container { flex-direction: column; }
+    .CodeMirror { height: 50vh; }
+  }
+</style>
+</head>
+<body id="body">
+
+<header>PyLoom - Python Web IDE</header>
+
+<div id="controls">
+  <button onclick="runCode()">Run</button>
+  <button onclick="clearEditor()">Clear</button>
+  <input type="text" id="filename" placeholder="Enter filename (e.g., script.py)">
+  <button onclick="saveFile()">Save</button>
+  <label class="choose-file">
+    Choose File
+    <input type="file" id="uploadFile" onchange="uploadFile(event)">
+  </label>
+  <select id="themeSelect" onchange="changeTheme(this.value)">
+    <option value="dracula">Dracula</option>
+    <option value="eclipse">Eclipse</option>
+    <option value="monokai">Monokai</option>
+    <option value="solarized">Solarized</option>
+    <option value="ambiance">Ambiance</option>
+    <option value="blackboard">Blackboard</option>
+    <option value="base16-dark">Base16 Dark</option>
+    <option value="base16-light">Base16 Light</option>
+    <option value="material">Material</option>
+    <option value="mdn-like">MDN Like</option>
+  </select>
+</div>
+
+<div id="editor-output-container">
+  <textarea id="editor">print("Hello, Python!")</textarea>
+  <div id="output">Output will appear here...</div>
+</div>
+
+<div id="popup"></div>
+
+<footer id="footer">© <span id="year"></span> PyLoom by @atif.a6z</footer>
+
+<!-- CodeMirror JS -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.9/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.9/mode/python/python.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt-stdlib.js"></script>
+
+<script>
+const themes = {
+  dracula:{bodyBg:"#1e1e2f",text:"#e0e0e0",controlBg:"#282a36",buttonBg:"#6272a4",buttonHover:"#50fa7b",outputBg:"#282a36",popupSuccess:"#50fa7b",popupError:"#ff5555",footerBorder:"#44475a"},
+  eclipse:{bodyBg:"#ffffff",text:"#000000",controlBg:"#e0e0e0",buttonBg:"#d1d1d1",buttonHover:"#8ab4f8",outputBg:"#f7f7f7",popupSuccess:"#a0d468",popupError:"#ed5565",footerBorder:"#ccc"},
+  monokai:{bodyBg:"#272822",text:"#f8f8f2",controlBg:"#3e3d32",buttonBg:"#75715e",buttonHover:"#f92672",outputBg:"#3e3d32",popupSuccess:"#a6e22e",popupError:"#f92672",footerBorder:"#555"},
+  solarized:{bodyBg:"#fdf6e3",text:"#657b83",controlBg:"#eee8d5",buttonBg:"#93a1a1",buttonHover:"#2aa198",outputBg:"#eee8d5",popupSuccess:"#859900",popupError:"#dc322f",footerBorder:"#93a1a1"},
+  ambiance:{bodyBg:"#2e2e2e",text:"#f8f8f2",controlBg:"#3e3d32",buttonBg:"#75715e",buttonHover:"#f92672",outputBg:"#3e3d32",popupSuccess:"#a6e22e",popupError:"#f92672",footerBorder:"#555"},
+  blackboard:{bodyBg:"#2e2e2e",text:"#f8f8f2",controlBg:"#3e3d32",buttonBg:"#75715e",buttonHover:"#f92672",outputBg:"#3e3d32",popupSuccess:"#a6e22e",popupError:"#f92672",footerBorder:"#555"},
+  "base16-dark":{bodyBg:"#181818",text:"#d0d0d0",controlBg:"#282828",buttonBg:"#505050",buttonHover:"#f0c674",outputBg:"#282828",popupSuccess:"#b5bd68",popupError:"#cc6666",footerBorder:"#444"},
+  "base16-light":{bodyBg:"#f5f5f5",text:"#333333",controlBg:"#e5e5e5",buttonBg:"#d5d5d5",buttonHover:"#81a2be",outputBg:"#e5e5e5",popupSuccess:"#8c9440",popupError:"#cc6666",footerBorder:"#aaa"},
+  material:{bodyBg:"#263238",text:"#eceff1",controlBg:"#37474f",buttonBg:"#546e7a",buttonHover:"#ffca28",outputBg:"#37474f",popupSuccess:"#4caf50",popupError:"#f44336",footerBorder:"#546e7a"},
+  "mdn-like":{bodyBg:"#ffffff",text:"#000000",controlBg:"#f0f0f0",buttonBg:"#d0d0d0",buttonHover:"#6c63ff",outputBg:"#f7f7f7",popupSuccess:"#00c853",popupError:"#d50000",footerBorder:"#ccc"}
+};
+
+const editor = CodeMirror.fromTextArea(document.getElementById("editor"), {lineNumbers:true,mode:"python",theme:"dracula",indentUnit:4,tabSize:4});
+
+function applyTheme(theme){
+  const t = themes[theme];
+  document.body.style.backgroundColor = t.bodyBg;
+  document.body.style.color = t.text;
+  document.getElementById("controls").style.backgroundColor = t.controlBg;
+  document.getElementById("output").style.backgroundColor = t.outputBg;
+  document.querySelector("footer").style.borderTopColor = t.footerBorder;
+  const buttons = document.querySelectorAll("button,label.choose-file,select");
+  buttons.forEach(b=>{b.style.background=t.buttonBg;b.style.color=t.text;});
+  document.getElementById("popup").style.backgroundColor=t.popupSuccess;
+}
+
+function changeTheme(theme){
+  editor.setOption("theme",theme);
+  applyTheme(theme);
+  document.getElementById("themeSelect").value=theme;
+}
+
+function outf(text){document.getElementById("output").innerHTML+=text+"<br>";}
+
+function runCode(){
+  document.getElementById("output").innerHTML="";
+  Sk.configure({output:outf,read:builtinRead});
+  const code = editor.getValue();
+  Sk.misceval.asyncToPromise(()=>Sk.importMainWithBody("<stdin>",false,code)).catch(err=>{
+    document.getElementById("output").innerHTML+=`<span style="color:#ff5555;">${err}</span>`;
+  });
+}
+
+function builtinRead(x){if(!Sk.builtinFiles||!Sk.builtinFiles["files"][x])throw"File not found: '"+x+"'";return Sk.builtinFiles["files"][x];}
+
+function clearEditor(){editor.setValue("");document.getElementById("output").innerHTML="";}
+
+function saveFile(){
+  let filename=document.getElementById("filename").value.trim();
+  if(!filename) filename="script.py"; else if(!filename.endsWith(".py")) filename+=".py";
+  const blob=new Blob([editor.getValue()],{type:'text/plain'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=filename;
+  a.click();
+}
+
+function showPopup(message,type="success",duration=3){
+  const popup=document.getElementById("popup");
+  popup.className=type==="error"?"error":""; 
+  const currentTheme=document.getElementById("themeSelect").value;
+  popup.style.backgroundColor=type==="error"?themes[currentTheme].popupError:themes[currentTheme].popupSuccess;
+  let countdown=duration;
+  popup.textContent=`${message} (${countdown})`;
+  popup.style.opacity=0;
+  popup.style.pointerEvents='auto';
+  popup.style.display="block";
+  requestAnimationFrame(()=>popup.style.opacity=1);
+  const interval=setInterval(()=>{
+    countdown--;
+    popup.textContent=`${message} (${countdown})`;
+    if(countdown<=0){clearInterval(interval);popup.style.opacity=0;setTimeout(()=>{popup.style.pointerEvents='none';popup.style.display='none';},500);}
+  },1000);
+}
+
+function uploadFile(event){
+  const file=event.target.files[0];
+  event.target.value="";
+  if(!file) return;
+  if(!file.name.endsWith(".py")){showPopup("Not a .py file","error",3); return;}
+  const reader=new FileReader();
+  reader.onload=function(e){editor.setValue(e.target.result);editor.refresh();showPopup(`Successful upload of [${file.name}]!`,"success",3);}
+  reader.readAsText(file);
+}
+
+document.getElementById("year").textContent=new Date().getFullYear();
+applyTheme("dracula"); 
+</script>
+
+</body>
+</html>
